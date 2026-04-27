@@ -1,0 +1,7 @@
+{
+  "name": "Academy Care",
+  "description": "Academy Care is Bangladesh's leading education platform providing high-quality summaries for Class 8 to HSC students, helping them master the NCTB curriculum efficiently.",
+  "requestFramePermissions": [
+    "microphone"
+  ]
+}

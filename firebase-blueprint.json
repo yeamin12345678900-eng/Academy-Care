@@ -1,0 +1,85 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile data",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "email": { "type": "string" },
+        "avatar": { "type": "string" },
+        "role": { "type": "string", "enum": ["admin", "student", "author"] },
+        "bio": { "type": "string" }
+      },
+      "required": ["id", "name", "email", "role"]
+    },
+    "BookSummary": {
+      "title": "Book Summary",
+      "description": "A summarized version of a book or educational material",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "author": { "type": "string" },
+        "price": { "type": "number" },
+        "description": { "type": "string" },
+        "category": { "type": "string" },
+        "thumbnail": { "type": "string" },
+        "fullPdfUrl": { "type": "string" },
+        "previewPdfUrl": { "type": "string" }
+      },
+      "required": ["id", "title", "author", "price"]
+    },
+    "Purchase": {
+      "title": "Purchase",
+      "description": "Records of book summary purchases",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "summaryId": { "type": "string" },
+        "purchaseDate": { "type": "string" },
+        "amount": { "type": "number" }
+      },
+      "required": ["userId", "summaryId"]
+    },
+    "PaymentRequest": {
+      "title": "Payment Request",
+      "description": "Manual bKash payment verification requests",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "userName": { "type": "string" },
+        "userEmail": { "type": "string" },
+        "summaryIds": { "type": "array" },
+        "totalAmount": { "type": "number" },
+        "paymentMethod": { "type": "string" },
+        "transactionId": { "type": "string" },
+        "senderNumber": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["userId", "summaryIds", "transactionId", "senderNumber", "status"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profile documents"
+    },
+    "/bookSummaries/{summaryId}": {
+      "schema": "BookSummary",
+      "description": "Book summary detailed content"
+    },
+    "/purchases/{purchaseId}": {
+      "schema": "Purchase",
+      "description": "Transaction records"
+    },
+    "/paymentRequests/{requestId}": {
+      "schema": "PaymentRequest",
+      "description": "Pending payment verifications"
+    }
+  }
+}

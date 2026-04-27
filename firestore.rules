@@ -1,0 +1,98 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // --- GLOBAL HELPERS ---
+    function isSignedIn() { return request.auth != null; }
+    function isOwner(userId) { return isSignedIn() && request.auth.uid == userId; }
+    function isAdmin() { 
+      return isSignedIn() && (
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+        (request.auth.token.email == "yeamin12345678900@gmail.com" && request.auth.token.email_verified == true)
+      );
+    }
+    function isAuthor() {
+      return isSignedIn() && (
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'author' || isAdmin()
+      );
+    }
+    function isValidId(id) { return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+
+    // --- CATCH ALL DENY ---
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- USERS ---
+    function isValidUser(data) {
+      return data.id == request.auth.uid &&
+             data.name is string && data.name.size() <= 100 &&
+             data.email is string && data.email.size() <= 100 &&
+             data.role in ['student', 'admin', 'author'];
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn();
+      allow list: if isAdmin();
+      allow create: if isOwner(userId) && isValidUser(incoming());
+      allow update: if (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'avatar', 'bio', 'socialLinks'])) || isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // --- BOOK SUMMARIES ---
+    function isValidSummary(data) {
+      return data.title is string && data.title.size() <= 200 &&
+             data.author is string && data.author.size() <= 100 &&
+             data.price is number && data.price >= 0;
+    }
+
+    match /bookSummaries/{summaryId} {
+      allow read: if true; // Metadata is public, but components should handle hiding sensitive sub-fields via queries if needed
+      allow create: if isAuthor() && isValidSummary(incoming());
+      allow update: if isAuthor() || isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // --- PURCHASES ---
+    function hasPurchased(summaryId) {
+      return isSignedIn() && exists(/databases/$(database)/documents/purchases/$(request.auth.uid + "_" + summaryId));
+    }
+
+    match /purchases/{purchaseId} {
+      allow get: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      // Only admin can create purchases (after verifying manual payment)
+      allow create: if isAdmin();
+      allow update, delete: if isAdmin();
+    }
+
+    // --- PAYMENT REQUESTS ---
+    function isValidPaymentRequest(data) {
+      return data.userId == request.auth.uid &&
+             data.transactionId is string && data.transactionId.size() >= 8 &&
+             data.senderNumber is string && data.senderNumber.size() >= 11 &&
+             data.status == 'pending';
+    }
+
+    match /paymentRequests/{requestId} {
+      allow create: if isSignedIn() && isValidPaymentRequest(incoming());
+      allow get: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow update: if isAdmin() && incoming().status in ['approved', 'rejected'];
+      allow delete: if isAdmin();
+    }
+
+    // --- CHAT / MESSAGES ---
+    match /conversations/{convoId} {
+      allow read: if isSignedIn() && (request.auth.uid in resource.data.participants || isAdmin());
+      allow create: if isSignedIn() && (request.auth.uid in incoming().participants);
+      
+      match /messages/{messageId} {
+        allow read: if isSignedIn() && (get(/databases/$(database)/documents/conversations/$(convoId)).data.participants.hasAny([request.auth.uid]) || isAdmin());
+        allow create: if isSignedIn() && incoming().senderId == request.auth.uid;
+      }
+    }
+  }
+}
